@@ -107,7 +107,7 @@ def run_single_experiment(
     summary_path = run_dir / "summary.json"
 
     allow_overwrite = overwrite or bool(run_cfg.get("outputs", {}).get("overwrite_existing_run", False))
-    if summary_path.is_file() and not allow_overwrite and not resume:
+    if summary_path.is_file() and not allow_overwrite:
         existing = json.loads(summary_path.read_text(encoding="utf-8"))
         if existing.get("status") == "COMPLETED":
             return existing
@@ -161,7 +161,7 @@ def run_single_experiment(
         metadata_path = run_dir / "metadata.json"
 
         start_epoch = 1
-        if resume and last_ckpt_path.is_file():
+        if resume and not allow_overwrite and last_ckpt_path.is_file():
             ckpt = torch.load(last_ckpt_path, map_location=target_device, weights_only=False)
             model.load_state_dict(ckpt["model_state_dict"])
             optimizer.load_state_dict(ckpt["optimizer_state_dict"])
@@ -236,8 +236,7 @@ def run_single_experiment(
                     "epoch_duration_sec": round(ep_sec, 3),
                     "is_best": int(is_best),
                 }
-                write_hdr = epoch == 1 and not (resume and history_path.is_file())
-                _append_history_row(history_path, row, write_header=write_hdr)
+                _append_history_row(history_path, row, write_header=(epoch == 1))
 
                 last_payload = _build_checkpoint_payload(
                     run_id, pretrained_source, strategy, seed, epoch,
