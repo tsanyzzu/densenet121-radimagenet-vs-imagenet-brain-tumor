@@ -10,7 +10,7 @@ from PIL import Image
 from sklearn.model_selection import StratifiedShuffleSplit
 from torchvision.transforms import CenterCrop, Resize
 
-from src.utils.paths import PROJECT_ROOT
+from src.utils.paths import PROJECT_ROOT, resolve_project_path
 
 REQUIRED_MANIFEST_COLUMNS = [
     "image_path",
@@ -33,10 +33,6 @@ TUMOR_CODE_TO_LABEL = {
 IMAGE_EXTENSIONS = {".jpg", ".jpeg", ".png"}
 
 
-def _resolve_path(path_value: str | Path) -> Path:
-    path = Path(path_value)
-    return path if path.is_absolute() else PROJECT_ROOT / path
-
 def _parse_brisc_filename(filename: str) -> Tuple[str, str]:
     """Extract (tumor_code, plane_code) from brisc2025_<split>_<idx>_<tumor>_<plane>_<seq>.jpg."""
     parts = Path(filename).stem.split("_")
@@ -55,7 +51,7 @@ def _sha256_file(path: Path) -> str:
 def scan_brisc_classification(cfg: Dict[str, Any]) -> pd.DataFrame:
     """Scan BRISC classification_task/{train,test}/{class} into a deterministic DataFrame."""
     ds_cfg = cfg["dataset"]
-    raw_dir = _resolve_path(ds_cfg["raw_data_dir"])
+    raw_dir = resolve_project_path(ds_cfg["raw_data_dir"])
     if not raw_dir.is_dir():
         raise FileNotFoundError(f"BRISC classification directory not found: {raw_dir}")
 
@@ -165,7 +161,7 @@ def audit_brisc_dataset(
 
     # Cross-check against BRISC official manifest.csv if available
     manifest_check: Dict[str, Any] = {"available": False}
-    brisc_manifest_path = _resolve_path(ds_cfg["brisc_manifest_path"])
+    brisc_manifest_path = resolve_project_path(ds_cfg["brisc_manifest_path"])
     if brisc_manifest_path.is_file():
         official = pd.read_csv(brisc_manifest_path)
         cls_official = official[official["task"] == "classification"]
@@ -250,9 +246,8 @@ def verify_split_manifest(
         if present != set(expected_classes):
             raise ValueError(f"Split {sp!r} missing classes: {set(expected_classes) - present}")
 
-    for label, idx in zip(df["label"], df["label_idx"]):
-        if expected_map.get(label) != int(idx):
-            raise ValueError(f"Inconsistent label mapping: {label!r} -> {idx}")
+    if not df["label"].map(expected_map).eq(df["label_idx"]).all():
+        raise ValueError("Inconsistent label mapping in split manifest.")
 
 
 def create_or_load_split_manifest(
@@ -261,7 +256,7 @@ def create_or_load_split_manifest(
 ) -> pd.DataFrame:
     """Create a deterministic stratified train/val split (keeping official test) or load existing."""
     ds_cfg = cfg["dataset"]
-    manifest_path = _resolve_path(ds_cfg["split_manifest_path"])
+    manifest_path = resolve_project_path(ds_cfg["split_manifest_path"])
     class_names = ds_cfg["class_names"]
 
     if manifest_path.is_file() and not overwrite:

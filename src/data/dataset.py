@@ -126,12 +126,14 @@ def build_dataloaders(
         val_df, split="val", transform=build_transforms(cfg, is_train=False)
     )
 
+    persistent = num_workers > 0
     train_loader = DataLoader(
         train_ds,
         batch_size=batch_size,
         shuffle=True,
         num_workers=num_workers,
         pin_memory=pin_memory,
+        persistent_workers=persistent,
         worker_init_fn=seed_worker,
         generator=get_torch_generator(seed),
     )
@@ -141,6 +143,7 @@ def build_dataloaders(
         shuffle=False,
         num_workers=num_workers,
         pin_memory=pin_memory,
+        persistent_workers=persistent,
     )
     return train_loader, val_loader
 

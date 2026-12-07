@@ -29,6 +29,17 @@ def parse_run_id(run_id: str) -> dict[str, str | int]:
     }
 
 
+def resolve_project_path(
+    path_value: Optional[Path | str],
+    default: Optional[Path] = None,
+) -> Path:
+    """Resolve a path relative to PROJECT_ROOT, falling back to default."""
+    if path_value is None:
+        return default if default is not None else PROJECT_ROOT
+    path = Path(path_value)
+    return path if path.is_absolute() else PROJECT_ROOT / path
+
+
 def get_run_output_dir(
     pretrained_source: str,
     strategy: str,
@@ -36,9 +47,5 @@ def get_run_output_dir(
     base_output_dir: Optional[Path | str] = None,
 ) -> Path:
     """Return the output directory path for a specific experiment run."""
-    if base_output_dir is None:
-        base = OUTPUTS_DIR
-    else:
-        p = Path(base_output_dir)
-        base = p if p.is_absolute() else PROJECT_ROOT / p
+    base = resolve_project_path(base_output_dir, default=OUTPUTS_DIR)
     return base / "runs" / pretrained_source / strategy / f"seed_{seed}"

@@ -11,7 +11,7 @@ def _matches_module_prefix(param_name: str, prefixes: List[str]) -> bool:
 
 
 def set_frozen_bn_eval(model: nn.Module) -> int:
-    """Keep BatchNorm layers whose parameters are frozen in eval mode (call after model.train())."""
+    """Keep frozen BatchNorm layers in eval mode (call after model.train())."""
     frozen_bn_count = 0
     for module in model.modules():
         if isinstance(module, nn.modules.batchnorm._BatchNorm):
@@ -27,36 +27,26 @@ def apply_freeze_policy(
     strategy: str,
     model_cfg: Dict[str, Any],
 ) -> Dict[str, Any]:
-    """Apply freeze-unfreeze strategy to DenseNet121 and verify exact trainable parameter count."""
+    """Apply freeze-unfreeze strategy and verify trainable parameter count."""
     strategies_cfg = model_cfg["strategies"]
     if strategy not in strategies_cfg:
-        raise ValueError(f"Unknown freeze strategy {strategy!r}. Valid: {list(strategies_cfg)}")
+        raise ValueError(
+            f"Unknown freeze strategy {strategy!r}. Valid: {list(strategies_cfg)}"
+        )
 
     strat_cfg = strategies_cfg[strategy]
     trainable_modules: List[str] = list(strat_cfg["trainable_modules"])
     expected_trainable = strat_cfg.get("expected_trainable_params")
 
-    for param in model.parameters():
-        param.requires_grad = False
-
-    for name, param in model.named_parameters():
-        if _matches_module_prefix(name, trainable_modules):
-            param.requires_grad = True
-
-    # Strict verification of trainable vs frozen parameters
-    trainable_names: List[str] = []
     trainable_params = 0
     frozen_params = 0
+    trainable_tensors = 0
     for name, param in model.named_parameters():
-        allowed = _matches_module_prefix(name, trainable_modules)
-        if param.requires_grad and not allowed:
-            raise RuntimeError(f"Disallowed parameter is trainable under {strategy!r}: {name}")
-        if not param.requires_grad and allowed:
-            raise RuntimeError(f"Allowed parameter remained frozen under {strategy!r}: {name}")
-
-        if param.requires_grad:
-            trainable_names.append(name)
+        is_trainable = _matches_module_prefix(name, trainable_modules)
+        param.requires_grad = is_trainable
+        if is_trainable:
             trainable_params += param.numel()
+            trainable_tensors += 1
         else:
             frozen_params += param.numel()
 
@@ -68,8 +58,8 @@ def apply_freeze_policy(
 
     freeze_bn = bool(strat_cfg.get("freeze_backbone_bn_stats", False))
     frozen_bn_count = set_frozen_bn_eval(model) if freeze_bn else 0
-
     total_params = trainable_params + frozen_params
+
     return {
         "strategy": strategy,
         "total_parameters": total_params,
@@ -79,7 +69,7 @@ def apply_freeze_policy(
         "trainable_modules": trainable_modules,
         "freeze_backbone_bn_stats": freeze_bn,
         "frozen_bn_modules_count": frozen_bn_count,
-        "trainable_parameter_count_tensors": len(trainable_names),
+        "trainable_parameter_count_tensors": trainable_tensors,
     }
 
 
@@ -87,14 +77,10 @@ def build_optimizer(
     model: nn.Module,
     training_cfg: Dict[str, Any],
 ) -> torch.optim.AdamW:
-    """Build AdamW optimizer with differential learning rates for backbone and classifier."""
+    """Build AdamW with differential learning rates (backbone vs classifier)."""
     opt_name = str(training_cfg.get("optimizer", "adamw")).lower()
     if opt_name != "adamw":
         raise ValueError(f"Unsupported optimizer {opt_name!r}; expected 'adamw'.")
-
-    lr_backbone = float(training_cfg["lr_backbone"])
-    lr_classifier = float(training_cfg["lr_classifier"])
-    weight_decay = float(training_cfg.get("weight_decay", 0.01))
 
     backbone_params: List[nn.Parameter] = []
     classifier_params: List[nn.Parameter] = []
@@ -107,27 +93,26 @@ def build_optimizer(
         elif name.startswith("features."):
             backbone_params.append(param)
         else:
-            raise RuntimeError(f"Unrecognized trainable parameter group for {name!r}")
+            raise RuntimeError(f"Unrecognized trainable parameter: {name!r}")
 
     if not backbone_params or not classifier_params:
         raise RuntimeError(
-            f"Expected non-empty backbone ({len(backbone_params)}) and classifier ({len(classifier_params)}) groups."
+            f"Expected non-empty backbone ({len(backbone_params)}) and "
+            f"classifier ({len(classifier_params)}) parameter groups."
         )
 
-    optimizer = torch.optim.AdamW(
+    return torch.optim.AdamW(
         [
-            {"params": backbone_params, "lr": lr_backbone, "name": "backbone"},
-            {"params": classifier_params, "lr": lr_classifier, "name": "classifier"},
+            {
+                "params": backbone_params,
+                "lr": float(training_cfg["lr_backbone"]),
+                "name": "backbone",
+            },
+            {
+                "params": classifier_params,
+                "lr": float(training_cfg["lr_classifier"]),
+                "name": "classifier",
+            },
         ],
-        weight_decay=weight_decay,
+        weight_decay=float(training_cfg.get("weight_decay", 0.01)),
     )
-
-    # Verify every trainable parameter appears exactly once and zero frozen parameters are included
-    expected_ids = {id(p) for p in model.parameters() if p.requires_grad}
-    opt_ids: List[int] = [id(p) for g in optimizer.param_groups for p in g["params"]]
-    if len(opt_ids) != len(set(opt_ids)):
-        raise RuntimeError("Duplicate parameter detected across optimizer parameter groups.")
-    if set(opt_ids) != expected_ids:
-        raise RuntimeError("Optimizer parameter set does not match model trainable parameters.")
-
-    return optimizer

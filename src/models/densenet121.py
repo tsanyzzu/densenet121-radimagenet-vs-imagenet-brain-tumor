@@ -8,17 +8,18 @@ import torch.nn as nn
 import torchvision
 from torchvision import models
 
-from src.utils.paths import PROJECT_ROOT
+from src.utils.paths import resolve_project_path
 
 
 def _resolve_radimagenet_checkpoint(rad_cfg: Dict[str, Any]) -> Path:
     """Resolve RadImageNet DenseNet121 checkpoint from local path or HuggingFace Hub."""
     local_path = rad_cfg.get("local_checkpoint_path")
     if local_path:
-        path = Path(local_path)
-        path = path if path.is_absolute() else PROJECT_ROOT / path
+        path = resolve_project_path(local_path)
         if not path.is_file():
-            raise FileNotFoundError(f"Configured RadImageNet checkpoint not found: {path}")
+            raise FileNotFoundError(
+                f"Configured RadImageNet checkpoint not found: {path}"
+            )
         return path
 
     try:
