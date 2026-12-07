@@ -8,6 +8,7 @@ __pycache__/
 .coverage
 htmlcov/
 .cache/
+tests/
 
 # Jupyter Notebook checkpoints
 .ipynb_checkpoints/
@@ -22,6 +23,9 @@ ENV/
 
 # Dataset exclusions
 dataset/*
+!dataset/splits/
+dataset/splits/*
+!dataset/splits/split_manifest.csv
 
 # Model checkpoints and weights
 *.pth

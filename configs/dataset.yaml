@@ -1,7 +1,7 @@
 dataset_name: "brisc2025"
-raw_data_dir: "data/raw/BRISC/brisc2025/classification_task"
-brisc_manifest_path: "data/raw/BRISC/brisc2025/manifest.csv"
-split_manifest_path: "data/splits/split_manifest.csv"
+raw_data_dir: "dataset/raw/BRISC/brisc2025/classification_task"
+brisc_manifest_path: "dataset/raw/BRISC/brisc2025/manifest.csv"
+split_manifest_path: "dataset/splits/split_manifest.csv"
 
 class_names:
   - "glioma"
@@ -36,7 +36,6 @@ augmentation:
   random_rotation_degrees: 0.0
 
 dataloader:
-  batch_size: 32            
   num_workers: 2          
   pin_memory: true
 
