@@ -28,13 +28,11 @@ def seed_everything(seed: int, deterministic: bool = True) -> None:
         torch.cuda.manual_seed_all(seed)
 
     if deterministic:
-        # Avoid CUBLAS nondeterminism warnings/errors
+        # Required by cuBLAS for deterministic execution on CUDA >= 10.2
         os.environ.setdefault("CUBLAS_WORKSPACE_CONFIG", ":4096:8")
         torch.backends.cudnn.deterministic = True
         torch.backends.cudnn.benchmark = False
         try:
-            # warn_only=True ensures operations that have no deterministic implementation
-            # log a warning rather than crashing if encountered on specific hardware
             torch.use_deterministic_algorithms(True, warn_only=True)
         except Exception:
             pass
@@ -66,8 +64,6 @@ def collect_environment_info() -> Dict[str, Any]:
     env_info = {
         "python_version": sys.version,
         "os_platform": platform.platform(),
-        "os_system": platform.system(),
-        "os_release": platform.release(),
         "cpu_count": os.cpu_count(),
         "torch_version": torch.__version__,
         "torchvision_version": torchvision.__version__,
