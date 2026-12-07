@@ -8,6 +8,8 @@ os.environ.setdefault("CUBLAS_WORKSPACE_CONFIG", ":4096:8")
 import argparse
 from typing import List, Optional
 
+from src.analyze import run_full_analysis
+from src.evaluate import evaluate_all_runs, evaluate_run
 from src.training.trainer import run_single_experiment
 from src.utils.config import generate_experiment_grid, load_full_config
 
@@ -40,6 +42,16 @@ def build_parser() -> argparse.ArgumentParser:
     p_grid.add_argument("--strategy", choices=["partial_1block", "partial_2block", "full_finetuning"], default=None)
     p_grid.add_argument("--seeds", type=int, nargs="+", default=None)
     _add_common_train_args(p_grid)
+
+    p_eval = sub.add_parser("evaluate", help="Evaluate best_checkpoint.pth on the isolated test split.")
+    p_eval.add_argument("--run-dir", default=None, help="Evaluate a single run directory (default: all runs).")
+    p_eval.add_argument("--configs-dir", default=None, help="Optional path to configs directory.")
+    p_eval.add_argument("--output-dir", default=None, help="Base output directory containing runs/.")
+    p_eval.add_argument("--overwrite", action="store_true", help="Recompute test metrics even if metrics.json exists.")
+
+    p_analyze = sub.add_parser("analyze", help="Aggregate all completed runs, run paired stats, and generate plots.")
+    p_analyze.add_argument("--configs-dir", default=None, help="Optional path to configs directory.")
+    p_analyze.add_argument("--output-dir", default=None, help="Base output directory containing runs/.")
 
     return parser
 
@@ -87,6 +99,17 @@ def main(argv: Optional[List[str]] = None) -> None:
                 max_epochs_override=args.max_epochs,
                 subset_size=args.subset_size,
             )
+        return
+
+    if args.command == "evaluate":
+        if args.run_dir:
+            evaluate_run(args.run_dir, cfg)
+        else:
+            evaluate_all_runs(cfg, output_dir=args.output_dir, overwrite=args.overwrite)
+        return
+
+    if args.command == "analyze":
+        run_full_analysis(cfg, output_dir=args.output_dir)
 
 
 if __name__ == "__main__":
