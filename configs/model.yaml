@@ -8,11 +8,11 @@ pretrained_sources:
   radimagenet:
     hf_repo_id: "Lab-Rasool/RadImageNet"
     hf_filename: "DenseNet121.pt"
-    local_checkpoint_path: null 
+    local_checkpoint_path: null
     backbone_prefix_to_strip: "backbone.0."
     target_backbone_prefix: "features."
 
-# Freeze-unfreeze strategies 
+# Freeze-unfreeze strategies
 strategies:
   partial_1block:
     description: "Partial fine-tuning: unfreezing denseblock4, norm5, and classifier"
@@ -41,4 +41,3 @@ strategies:
       - "classifier"
     expected_trainable_params: 6957956
     freeze_backbone_bn_stats: false
-

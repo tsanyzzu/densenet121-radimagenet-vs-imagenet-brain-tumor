@@ -18,24 +18,24 @@ factors:
 # hyperparameters
 training:
   optimizer: "adamw"
-  lr_backbone: 1.0e-4       
-  lr_classifier: 1.0e-3     
-  weight_decay: 0.01        
-  scheduler: "none"         
-  gradient_clip_norm: null  
+  lr_backbone: 1.0e-4
+  lr_classifier: 1.0e-3
+  weight_decay: 0.01
+  scheduler: "none"
+  gradient_clip_norm: null
   loss_function: "cross_entropy"
-  batch_size: 32            
-  max_epochs: 50            
-  mixed_precision: false    
+  batch_size: 32
+  max_epochs: 50
+  mixed_precision: false
 
 # Early stopping & checkpoint selection
 early_stopping:
   enabled: true
   monitor: "val_macro_f1"
   mode: "max"
-  patience: 8               
-  min_delta: 1.0e-4         
-  tie_breaker: "earliest"   
+  patience: 8
+  min_delta: 1.0e-4
+  tie_breaker: "earliest"
 
 # Reproducibility settings
 reproducibility:
@@ -44,10 +44,9 @@ reproducibility:
 
 # Convergence tracking
 convergence:
-  target_val_macro_f1_threshold: null 
+  target_val_macro_f1_threshold: null
 
 # Output management
 outputs:
   base_dir: "outputs"
   overwrite_existing_run: false
-

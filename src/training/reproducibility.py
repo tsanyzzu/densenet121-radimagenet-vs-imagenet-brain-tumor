@@ -87,4 +87,3 @@ def collect_environment_info() -> Dict[str, Any]:
             )
 
     return env_info
-

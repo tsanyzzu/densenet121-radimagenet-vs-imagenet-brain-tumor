@@ -47,7 +47,6 @@ def _sha256_file(path: Path) -> str:
             h.update(chunk)
     return h.hexdigest()
 
-
 def scan_brisc_classification(cfg: Dict[str, Any]) -> pd.DataFrame:
     """Scan BRISC classification_task/{train,test}/{class} into a deterministic DataFrame."""
     ds_cfg = cfg["dataset"]
@@ -90,7 +89,6 @@ def scan_brisc_classification(cfg: Dict[str, Any]) -> pd.DataFrame:
 
     df = pd.DataFrame(rows).sort_values("image_path").reset_index(drop=True)
     return df
-
 
 def audit_brisc_dataset(
     cfg: Dict[str, Any],
